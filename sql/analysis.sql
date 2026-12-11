@@ -1,4 +1,4 @@
--- Successful customer spend by calendar date. Failed payments are excluded.
+-- Daily total spend and count for completed payments.
 CREATE VIEW IF NOT EXISTS v_daily_spend AS
 SELECT
     substr(timestamp, 1, 10) AS transaction_date,
@@ -8,7 +8,7 @@ FROM transactions
 WHERE status = 'SUCCESS'
 GROUP BY substr(timestamp, 1, 10);
 
--- Category-level spend for successful payments.
+-- Spend summary grouped by merchant category (completed payments only).
 CREATE VIEW IF NOT EXISTS v_category_spend AS
 SELECT
     merchant_category,
@@ -19,8 +19,7 @@ FROM transactions
 WHERE status = 'SUCCESS'
 GROUP BY merchant_category;
 
--- Flag payments above both the fixed floor and a user's personal median rule.
--- The median is calculated only from that user's successful payments.
+-- Compute each user's median completed payment and flag high-value outliers.
 CREATE VIEW IF NOT EXISTS v_transaction_anomalies AS
 WITH successful AS (
     SELECT *

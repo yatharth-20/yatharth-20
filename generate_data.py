@@ -1,4 +1,4 @@
-"""Generate a reproducible, clearly synthetic UPI transaction dataset."""
+"""Creates a deterministic sample UPI transaction CSV for local analysis."""
 
 import csv
 import random
@@ -41,7 +41,7 @@ FIELDS = [
 
 
 def generate_transactions() -> list[dict[str, object]]:
-    """Return exactly ROW_COUNT deterministic synthetic transactions."""
+    """Build ROW_COUNT seeded transaction records with injected high-value outliers."""
     rng = random.Random(SEED)
     user_ids = [f"USR{i:04d}" for i in range(1, USER_COUNT + 1)]
     categories = list(CATEGORIES)
@@ -93,7 +93,7 @@ def main() -> None:
         writer = csv.DictWriter(csv_file, fieldnames=FIELDS)
         writer.writeheader()
         writer.writerows(transactions)
-    print(f"Wrote {len(transactions):,} synthetic transactions to {output}")
+    print(f"Saved {len(transactions):,} transactions to {output}")
 
 
 if __name__ == "__main__":

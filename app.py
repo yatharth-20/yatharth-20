@@ -1,4 +1,4 @@
-"""Interactive Streamlit dashboard for the synthetic UPI analysis."""
+"""Streamlit dashboard for exploring UPI spending trends and high-value outliers."""
 
 import sqlite3
 from pathlib import Path
@@ -29,11 +29,11 @@ def build_database(transactions: pd.DataFrame) -> sqlite3.Connection:
     return connection
 
 
-st.set_page_config(page_title="UPI Spend & Anomaly Analysis", layout="wide")
-st.title("UPI Spending & Transaction Anomaly Analysis")
+st.set_page_config(page_title="UPI Spending & Anomaly Dashboard", layout="wide")
+st.title("UPI Spending & Anomaly Detection")
 st.caption(
-    "Business question: Can a personal-spend outlier rule identify payments "
-    "worth a step-up check without creating excessive false alerts?"
+    "Evaluating whether a per-user spend threshold can flag unusually large UPI "
+    "payments for step-up verification while keeping false alerts low."
 )
 
 data = load_transactions()
@@ -110,7 +110,7 @@ col2.metric("Successful spend", f"₹{kpis.iloc[0]['spend_inr']:,.0f}")
 col3.metric("Payments flagged", f"{int(summary['flagged_count']):,}")
 col4.metric("Rule precision / recall", f"{precision:.1%} / {recall:.1%}")
 
-st.subheader("Spending patterns")
+st.subheader("Transaction Trends")
 daily = pd.read_sql_query(
     f"""
     SELECT substr(timestamp, 1, 10) AS transaction_date,
@@ -159,37 +159,35 @@ left, right = st.columns(2)
 with left:
     st.plotly_chart(
         px.line(daily, x="transaction_date", y="spend_inr", markers=True,
-                title="Successful UPI spend by day"),
+                title="Daily Completed UPI Spend (INR)"),
         width="stretch",
     )
 with right:
     st.plotly_chart(
         px.bar(category_spend, x="merchant_category", y="spend_inr",
-               title="Successful spend by merchant category"),
+               title="Completed Spend by Category (INR)"),
         width="stretch",
     )
 st.plotly_chart(
     px.bar(hourly_spend, x="hour", y="successful_transactions",
-           title="Successful transaction volume by hour"),
+           title="Hourly Completed Transaction Volume"),
     width="stretch",
 )
 
-st.subheader("Anomaly rule evaluation")
+st.subheader("Outlier Rule Performance")
 st.write(
-    "Rule: flag a successful payment of at least ₹10,000 that is more than "
-    "5× the user's median successful payment."
+    "Flag condition: completed payment >= ₹10,000 and > 5× the user's median "
+    "completed payment amount."
 )
 st.write(
-    f"Within the selected filters, the rule flagged {int(summary['flagged_count']):,} "
-    f"of {int(summary['evaluated_count']):,} successful payments. "
-    f"Of {int(summary['injected_anomalies']):,} injected anomaly labels, "
-    f"{int(summary['true_positive']):,} were flagged and "
-    f"{int(summary['false_negative']):,} were missed."
+    f"For the current selection, {int(summary['flagged_count']):,} of "
+    f"{int(summary['evaluated_count']):,} completed payments were flagged "
+    f"({int(summary['true_positive']):,} of {int(summary['injected_anomalies']):,} "
+    f"labeled outliers caught; {int(summary['false_negative']):,} missed)."
 )
 st.info(
-    "Recommendation: pilot the rule as a step-up verification signal in shadow "
-    "mode; measure confirmed fraud and customer friction before considering any "
-    "automated payment action."
+    "Suggested next step: use this rule as a step-up authentication check in "
+    "shadow mode first, then calibrate thresholds with real fraud feedback."
 )
 
 flagged = pd.read_sql_query(
@@ -206,8 +204,8 @@ flagged = pd.read_sql_query(
     connection,
     params=filter_params,
 )
-with st.expander("Inspect up to 100 flagged payments"):
+with st.expander("View top 100 flagged transactions"):
     st.dataframe(flagged, width="stretch", hide_index=True)
 
-st.caption("Amounts are in INR. Failed payments are excluded from spend metrics.")
+st.caption("All values are in INR. Failed transactions are omitted from spend totals.")
 connection.close()

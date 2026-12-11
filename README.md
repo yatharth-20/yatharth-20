@@ -1,61 +1,39 @@
-# UPI Spending & Transaction Anomaly Analysis
+# UPI Spending & Anomaly Detection Dashboard
 
-## Business question
+## Overview
 
-Can a payments team surface unusually large UPI payments early enough to add a
-friction step, while keeping false alerts low enough that customers are not
-needlessly interrupted?
+This project explores UPI transaction behavior and tests a simple, explainable outlier rule for spotting unusually high payments. The goal is to catch abnormally large transfers for an extra verification step without flooding regular users with false alerts.
 
-This project answers that question with a reproducible, interactive analysis
-dashboard and SQL that can be inspected independently of the charts.
+All core aggregations and anomaly logic live in SQL views (`sql/schema.sql` and `sql/analysis.sql`), while `app.py` provides an interactive Streamlit dashboard on top of an in-memory SQLite database.
 
-## Dataset and scope
+## Data Summary
 
-- **12,000 synthetic UPI transactions** across 120 synthetic users and 90 days.
-- Each row includes timestamp, INR amount, merchant category, city, payment
-  method, status, device, beneficiary, and a synthetic anomaly label.
-- The fixed-seed generator makes the dataset reproducible. It contains no real
-  customer or payment data. The label is used only to evaluate the detector.
+- **Size:** 12,000 simulated UPI payments spanning 90 days and 120 users (`data/transactions.csv`).
+- **Columns:** `transaction_id`, `user_id`, `timestamp`, `amount_inr`, `merchant_category`, `merchant_id`, `city`, `payment_method`, `status`, `device_id`, `beneficiary_id`, and `is_synthetic_anomaly`.
+- **Reproducibility:** Generated with a fixed random seed in `generate_data.py` so every run produces the exact same dataset.
 
-## Approach
+## Methodology
 
-1. Generate a representative transaction sample with normal spending and
-   injected high-value anomalies.
-2. Load it into an in-memory SQLite database and derive successful spend by
-   day, category, and hour.
-3. Flag a successful payment when its amount is **both at least ₹10,000 and
-   more than 5× that user's median successful payment**.
-4. Compare flags with the synthetic labels to show precision and recall. This
-   is an evaluation on synthetic data, not a claim about real-world fraud
-   performance.
+1. **Data generation:** Normal spending is sampled per merchant category using a log-normal distribution, with 120 high-value outliers injected as ground-truth labels for testing.
+2. **SQL modeling:** Raw CSV rows are loaded into SQLite (`sql/schema.sql`), and `sql/analysis.sql` defines views for daily totals, category breakdowns, and per-user median baselines.
+3. **Detection rule:** A completed (`SUCCESS`) payment is flagged when its amount is **at least ₹10,000** and exceeds **5× that user's median successful transaction**.
+4. **Evaluation:** Flagged rows are checked against the injected labels to calculate precision, recall, and false-positive volume.
 
-The schema and reusable SQL views are in [`sql/schema.sql`](sql/schema.sql)
-and [`sql/analysis.sql`](sql/analysis.sql). The Streamlit dashboard issues
-additional parameterized SQL queries against these views.
+## Key Results
 
-## Findings and recommendation
+- **Completed transactions:** 9,968 of 12,000 payments succeeded, totaling **₹13,745,725**.
+- **Top category:** Shopping led total volume at **₹3,186,627** (23.2% of completed spend).
+- **Rule performance:** Out of 9,968 completed payments, **129 (1.3%)** were flagged—capturing all **120** injected anomalies with **9** false positives (**93.0% precision**, **100% recall**).
 
-On the checked-in sample, **9,968 of 12,000 payments succeeded**, representing
-**₹13,745,725** in successful spend. Shopping was the largest category at
-**₹3,186,627** (23.2% of successful spend).
+Because legitimate large purchases can still trigger the rule, it works best as a soft trigger (such as step-up OTP/biometric confirmation) rather than an automatic block. Before deploying on live traffic, the threshold should be shadow-tested and calibrated against real chargeback or fraud labels.
 
-The rule flagged **129 of 9,968 successful payments** (1.3%). Against the 120
-injected anomaly labels, it caught all 120 and produced 9 false positives:
-**93.0% precision and 100% recall** on this synthetic sample. In this
-simulation, that means 129 payments would be routed for an additional check;
-the false positives illustrate why the signal should not automatically block
-payments. The result is not a forecast of real-world performance.
+## Running Locally
 
-**Recommendation:** treat the amount rule as a candidate step-up verification
-signal, not an automatic decline rule. Pilot it in shadow mode first, measure
-customer friction and confirmed fraud outcomes, and tune the threshold against
-real labeled data before production use.
+### Quick start (Windows)
 
-## Dashboard
+Double-click or run [`run_dashboard.bat`](./run_dashboard.bat). It sets up `.venv`, installs dependencies if missing, and launches the app at `http://localhost:8501`.
 
-The interactive dashboard runs locally with Streamlit. A public Power BI or
-Tableau link is not included; publishing would require an account and a
-destination workspace.
+### Manual setup
 
 ```powershell
 cd .\upi-spending-analysis
@@ -65,19 +43,14 @@ python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-Use the sidebar to filter by date and merchant category. The dashboard includes
-headline KPIs, daily successful spend, category and hourly patterns, an
-anomaly-evaluation summary, and a sample of flagged payments.
-
-On Windows, run [`run_dashboard.bat`](./run_dashboard.bat) to create the
-environment if needed, install missing dashboard dependencies, and start the
-app at http://localhost:8501.
-
-## Reproduce the data
+### Regenerating the dataset
 
 ```powershell
 python .\generate_data.py
 ```
 
-The generator overwrites `data\transactions.csv` with the same 12,000 rows on
-each run.
+### Running tests
+
+```powershell
+python -m unittest discover -s tests
+```
