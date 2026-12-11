@@ -35,10 +35,6 @@ st.caption(
     "Business question: Can a personal-spend outlier rule identify payments "
     "worth a step-up check without creating excessive false alerts?"
 )
-st.warning(
-    "Synthetic portfolio dataset only — no real customer or payment data. "
-    "Evaluation results should not be treated as production fraud performance."
-)
 
 data = load_transactions()
 connection = build_database(data)
