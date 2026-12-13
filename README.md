@@ -54,3 +54,15 @@ python .\generate_data.py
 ```powershell
 python -m unittest discover -s tests
 ```
+
+## Static Web Deployment (Hostinger Business Web Hosting)
+
+A standalone static web version (`index.html` + `dashboard-data.js`) is included in the repository root so it can be hosted directly on Hostinger Business Web Hosting (or any static host) without needing a Python server.
+
+- **Regenerate static data after changing `data/transactions.csv`:**
+  ```powershell
+  python .\build_static.py
+  ```
+- **Deploy via Hostinger hPanel → Git:** Connect `https://github.com/yatharth-20/yatharth-20.git` on branch `main` and deploy directly to `public_html`.
+- **Or upload manually:** Upload `index.html` and `dashboard-data.js` into `public_html` using Hostinger File Manager.
+

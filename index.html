@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UPI Spending &amp; Anomaly Detection Dashboard</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+  <script src="./dashboard-data.js" defer></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #273449;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --success: #34d399;
+      --warning: #fbbf24;
+      --danger: #f87171;
+      --radius: 12px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 28px 20px 56px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      margin-bottom: 24px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-top: 6px;
+      max-width: 720px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .filters-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .filters-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .filter-group label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-weight: 600;
+    }
+
+    input[type="date"],
+    input[type="search"] {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    input[type="date"]:focus,
+    input[type="search"]:focus {
+      border-color: var(--accent);
+    }
+
+    .cat-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .pill {
+      background: var(--surface-alt);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 0.84rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-transform: capitalize;
+    }
+
+    .pill.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .pill-action {
+      background: transparent;
+      color: var(--muted);
+      border: 1px dashed var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .pill-action:hover {
+      color: var(--text);
+      border-color: var(--muted);
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 22px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+    }
+
+    .kpi-label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 600;
+    }
+
+    .kpi-value {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-top: 6px;
+      color: var(--text);
+    }
+
+    .kpi-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 960px) {
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 18px;
+    }
+
+    .charts-grid .card {
+      margin-bottom: 0;
+    }
+
+    .card h2 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .chart-box {
+      width: 100%;
+      height: 340px;
+    }
+
+    .rule-grid {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 18px;
+    }
+
+    @media (max-width: 860px) {
+      .rule-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .callout {
+      background: var(--accent-soft);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 14px 16px;
+      font-size: 0.92rem;
+      color: #e2e8f0;
+    }
+
+    .table-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th {
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    tbody tr:hover {
+      background: rgba(148, 163, 184, 0.06);
+    }
+
+    .num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+
+    .tag-tp {
+      background: rgba(52, 211, 153, 0.15);
+      color: var(--success);
+    }
+
+    .tag-fp {
+      background: rgba(251, 191, 36, 0.15);
+      color: var(--warning);
+    }
+
+    footer {
+      margin-top: 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>UPI Spending &amp; Anomaly Detection</h1>
+        <p class="subtitle">
+          Interactive analytics dashboard evaluating whether a per-user spend threshold can flag
+          unusually large UPI payments for step-up verification while keeping false alerts low.
+        </p>
+      </div>
+      <span class="badge" id="datasetBadge">Loading dataset...</span>
+    </header>
+
+    <section class="filters-card" aria-label="Dashboard filters">
+      <div class="filters-row">
+        <div class="filter-group">
+          <label for="startDate">Start Date</label>
+          <input type="date" id="startDate" />
+        </div>
+        <div class="filter-group">
+          <label for="endDate">End Date</label>
+          <input type="date" id="endDate" />
+        </div>
+        <div class="filter-group" style="flex: 1; min-width: 260px;">
+          <label>Merchant Categories</label>
+          <div class="cat-pills" id="categoryPills"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="kpi-grid" aria-label="Key metrics">
+      <div class="kpi-card">
+        <div class="kpi-label">Completed Payments</div>
+        <div class="kpi-value" id="kpiPayments">—</div>
+        <div class="kpi-sub">Successful UPI transactions</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Completed Spend</div>
+        <div class="kpi-value" id="kpiSpend">—</div>
+        <div class="kpi-sub">Indian Rupees (INR)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Payments Flagged</div>
+        <div class="kpi-value" id="kpiFlagged">—</div>
+        <div class="kpi-sub" id="kpiFlagRate">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Rule Precision / Recall</div>
+        <div class="kpi-value" id="kpiPrecRec">—</div>
+        <div class="kpi-sub" id="kpiConfusion">—</div>
+      </div>
+    </section>
+
+    <div class="charts-grid">
+      <div class="card">
+        <h2>Daily Completed UPI Spend (INR)</h2>
+        <div id="dailyChart" class="chart-box"></div>
+      </div>
+      <div class="card">
+        <h2>Completed Spend by Merchant Category (INR)</h2>
+        <div id="categoryChart" class="chart-box"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Hourly Completed Transaction Volume</h2>
+      <div id="hourlyChart" class="chart-box"></div>
+    </div>
+
+    <div class="card">
+      <h2>Outlier Rule Performance</h2>
+      <div class="rule-grid">
+        <div>
+          <p style="margin-bottom: 10px;">
+            <strong>Flag condition:</strong> completed payment &ge; ₹10,000 and &gt; 5&times; the
+            user's median completed payment amount.
+          </p>
+          <p id="ruleSummaryText" style="color: var(--muted);"></p>
+        </div>
+        <div class="callout">
+          <strong>Operational recommendation:</strong> Use this rule as a step-up authentication
+          trigger (OTP / biometric confirmation) in shadow mode first, then calibrate thresholds
+          against confirmed fraud outcomes.
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="table-header">
+        <h2 style="margin-bottom: 0;">Flagged Transactions (Top 100)</h2>
+        <input
+          type="search"
+          id="tableSearch"
+          placeholder="Search TXN ID, User ID, or City..."
+          aria-label="Search flagged transactions"
+        />
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Transaction ID</th>
+              <th>User ID</th>
+              <th>Timestamp</th>
+              <th>Category</th>
+              <th>City</th>
+              <th class="num">Amount (INR)</th>
+              <th class="num">User Median</th>
+              <th>Evaluation</th>
+            </tr>
+          </thead>
+          <tbody id="flaggedTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <footer>
+      All monetary values are in INR. Failed transactions are excluded from spend totals.
+    </footer>
+  </div>
+
+  <script>
+    window.addEventListener("DOMContentLoaded", () => {
+      const data = window.UPI_DASHBOARD_DATA;
+      if (!data) {
+        document.getElementById("datasetBadge").textContent = "Data file missing";
+        return;
+      }
+
+      const startInput = document.getElementById("startDate");
+      const endInput = document.getElementById("endDate");
+      const pillsContainer = document.getElementById("categoryPills");
+      const searchInput = document.getElementById("tableSearch");
+
+      const activeCategories = new Set(data.meta.categories);
+
+      startInput.min = data.meta.min_date;
+      startInput.max = data.meta.max_date;
+      startInput.value = data.meta.min_date;
+
+      endInput.min = data.meta.min_date;
+      endInput.max = data.meta.max_date;
+      endInput.value = data.meta.max_date;
+
+      document.getElementById("datasetBadge").textContent =
+        `${data.meta.total_rows.toLocaleString("en-IN")} Transactions · ${data.meta.min_date} to ${data.meta.max_date}`;
+
+      function renderCategoryPills() {
+        pillsContainer.innerHTML = "";
+        data.meta.categories.forEach((cat) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "pill" + (activeCategories.has(cat) ? " active" : "");
+          btn.textContent = cat;
+          btn.addEventListener("click", () => {
+            if (activeCategories.has(cat)) {
+              if (activeCategories.size > 1) activeCategories.delete(cat);
+            } else {
+              activeCategories.add(cat);
+            }
+            renderCategoryPills();
+            updateDashboard();
+          });
+          pillsContainer.appendChild(btn);
+        });
+
+        const resetBtn = document.createElement("button");
+        resetBtn.type = "button";
+        resetBtn.className = "pill-action";
+        resetBtn.textContent = "Reset all";
+        resetBtn.addEventListener("click", () => {
+          data.meta.categories.forEach((c) => activeCategories.add(c));
+          startInput.value = data.meta.min_date;
+          endInput.value = data.meta.max_date;
+          searchInput.value = "";
+          renderCategoryPills();
+          updateDashboard();
+        });
+        pillsContainer.appendChild(resetBtn);
+      }
+
+      const plotLayoutBase = {
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "rgba(0,0,0,0)",
+        font: { color: "#cbd5e1", family: "Inter, Segoe UI, sans-serif", size: 12 },
+        margin: { t: 12, r: 16, b: 44, l: 64 },
+        xaxis: { gridcolor: "#1e293b", zerolinecolor: "#1e293b" },
+        yaxis: { gridcolor: "#1e293b", zerolinecolor: "#1e293b" },
+      };
+
+      const plotConfig = { responsive: true, displayModeBar: false };
+
+      function formatINR(val) {
+        return "₹" + Math.round(val).toLocaleString("en-IN");
+      }
+
+      function updateDashboard() {
+        const start = startInput.value || data.meta.min_date;
+        const end = endInput.value || data.meta.max_date;
+
+        let totalPayments = 0;
+        let totalSpend = 0;
+        let totalFlagged = 0;
+        let tp = 0;
+        let fp = 0;
+        let fn = 0;
+        let injected = 0;
+
+        const dailyMap = new Map();
+        const catMap = new Map();
+
+        for (const row of data.daily_category) {
+          if (row.date < start || row.date > end) continue;
+          if (!activeCategories.has(row.category)) continue;
+
+          totalPayments += row.tx_count;
+          totalSpend += row.spend_inr;
+          totalFlagged += row.flagged_count;
+          tp += row.tp;
+          fp += row.fp;
+          fn += row.fn;
+          injected += row.injected;
+
+          dailyMap.set(row.date, (dailyMap.get(row.date) || 0) + row.spend_inr);
+          catMap.set(row.category, (catMap.get(row.category) || 0) + row.spend_inr);
+        }
+
+        const precision = totalFlagged > 0 ? (tp / totalFlagged) * 100 : 0;
+        const recall = injected > 0 ? (tp / injected) * 100 : 0;
+        const flagRate = totalPayments > 0 ? (totalFlagged / totalPayments) * 100 : 0;
+
+        document.getElementById("kpiPayments").textContent = totalPayments.toLocaleString("en-IN");
+        document.getElementById("kpiSpend").textContent = formatINR(totalSpend);
+        document.getElementById("kpiFlagged").textContent = totalFlagged.toLocaleString("en-IN");
+        document.getElementById("kpiFlagRate").textContent = `${flagRate.toFixed(2)}% of completed payments`;
+        document.getElementById("kpiPrecRec").textContent = `${precision.toFixed(1)}% / ${recall.toFixed(1)}%`;
+        document.getElementById("kpiConfusion").textContent = `${tp} true positives · ${fp} false positives`;
+
+        document.getElementById("ruleSummaryText").textContent =
+          `For the current filters, ${totalFlagged.toLocaleString("en-IN")} of ` +
+          `${totalPayments.toLocaleString("en-IN")} completed payments were flagged ` +
+          `(${tp.toLocaleString("en-IN")} of ${injected.toLocaleString("en-IN")} labeled outliers caught; ` +
+          `${fn.toLocaleString("en-IN")} missed).`;
+
+        // Daily chart
+        const dailyDates = Array.from(dailyMap.keys()).sort();
+        const dailyValues = dailyDates.map((d) => Number(dailyMap.get(d).toFixed(2)));
+        Plotly.react(
+          "dailyChart",
+          [{
+            x: dailyDates,
+            y: dailyValues,
+            type: "scatter",
+            mode: "lines+markers",
+            line: { color: "#38bdf8", width: 2.2 },
+            marker: { size: 5, color: "#38bdf8" },
+            hovertemplate: "%{x}<br>₹%{y:,.0f}<extra></extra>",
+          }],
+          { ...plotLayoutBase, yaxis: { ...plotLayoutBase.yaxis, tickprefix: "₹" } },
+          plotConfig
+        );
+
+        // Category chart
+        const catEntries = Array.from(catMap.entries()).sort((a, b) => b[1] - a[1]);
+        Plotly.react(
+          "categoryChart",
+          [{
+            x: catEntries.map((e) => e[0]),
+            y: catEntries.map((e) => Number(e[1].toFixed(2))),
+            type: "bar",
+            marker: { color: "#6366f1", borderRadius: 6 },
+            hovertemplate: "%{x}<br>₹%{y:,.0f}<extra></extra>",
+          }],
+          { ...plotLayoutBase, yaxis: { ...plotLayoutBase.yaxis, tickprefix: "₹" } },
+          plotConfig
+        );
+
+        // Hourly chart
+        const hourlyTotals = new Array(24).fill(0);
+        for (const row of data.hourly_category) {
+          if (row.date < start || row.date > end) continue;
+          if (!activeCategories.has(row.category)) continue;
+          hourlyTotals[row.hour] += row.tx_count;
+        }
+        Plotly.react(
+          "hourlyChart",
+          [{
+            x: Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, "0")}:00`),
+            y: hourlyTotals,
+            type: "bar",
+            marker: { color: "#14b8a6" },
+            hovertemplate: "Hour %{x}<br>%{y:,} payments<extra></extra>",
+          }],
+          { ...plotLayoutBase, xaxis: { ...plotLayoutBase.xaxis, title: "Hour of Day (UTC)" } },
+          plotConfig
+        );
+
+        renderFlaggedTable(start, end);
+      }
+
+      function renderFlaggedTable(start, end) {
+        const query = (searchInput.value || "").trim().toLowerCase();
+        const tbody = document.getElementById("flaggedTableBody");
+        const filtered = data.flagged
+          .filter((row) => {
+            if (row.date < start || row.date > end) return false;
+            if (!activeCategories.has(row.merchant_category)) return false;
+            if (!query) return true;
+            return (
+              row.transaction_id.toLowerCase().includes(query) ||
+              row.user_id.toLowerCase().includes(query) ||
+              row.city.toLowerCase().includes(query) ||
+              row.merchant_category.toLowerCase().includes(query)
+            );
+          })
+          .slice(0, 100);
+
+        if (filtered.length === 0) {
+          tbody.innerHTML =
+            `<tr><td colspan="8" style="text-align:center;color:#94a3b8;padding:24px;">No flagged transactions match the selected filters.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = filtered
+          .map((row) => {
+            const tag = row.is_synthetic_anomaly === 1
+              ? `<span class="tag tag-tp">True Anomaly</span>`
+              : `<span class="tag tag-fp">False Positive</span>`;
+            return `<tr>
+              <td>${row.transaction_id}</td>
+              <td>${row.user_id}</td>
+              <td>${row.timestamp.replace("T", " ").replace("+00:00", "")}</td>
+              <td style="text-transform:capitalize;">${row.merchant_category}</td>
+              <td>${row.city}</td>
+              <td class="num">₹${Number(row.amount_inr).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              <td class="num">₹${Number(row.user_median_amount_inr).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              <td>${tag}</td>
+            </tr>`;
+          })
+          .join("");
+      }
+
+      startInput.addEventListener("change", updateDashboard);
+      endInput.addEventListener("change", updateDashboard);
+      searchInput.addEventListener("input", () =>
+        renderFlaggedTable(startInput.value || data.meta.min_date, endInput.value || data.meta.max_date)
+      );
+
+      renderCategoryPills();
+      updateDashboard();
+    });
+  </script>
+</body>
+</html>
